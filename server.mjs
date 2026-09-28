@@ -661,7 +661,7 @@ async function refresh() {
 }
 
 // ---------- sync: Mac collector → VPS relay ----------
-let lastPushBody = '', lastPushAt = 0, pushFailing = false;
+let lastPushBody = '', lastPushAt = 0, pushFailing = false, pushFails = 0;
 function push() {
   if (!PUSH_URL || !PUSH_TOKEN) return;
   const { at, syncedAt, ...rest } = STATE;
@@ -671,8 +671,14 @@ function push() {
   lastPushAt = Date.now();
   const gz = zlib.gzipSync(JSON.stringify(STATE));
   fetch(PUSH_URL, { method: 'POST', headers: { authorization: `Bearer ${PUSH_TOKEN}`, 'content-type': 'application/json', 'content-encoding': 'gzip' }, body: gz, signal: AbortSignal.timeout(15000) })
-    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); lastPushBody = body; if (pushFailing) console.log('[push] ok again'); pushFailing = false; })
-    .catch((e) => { if (!pushFailing) console.log('[push] failed:', e.message); pushFailing = true; });
+    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); lastPushBody = body; if (pushFailing) console.log('[push] ok again'); pushFailing = false; pushFails = 0; })
+    .catch((e) => {
+      if (!pushFailing) console.log('[push] failed:', e.message);
+      pushFailing = true;
+      // Node's keep-alive pool can hold dead sockets after the relay restarts, and then every push
+      // times out forever. Exiting lets the service manager restart us with a clean pool.
+      if (++pushFails >= 6 && process.uptime() > 120) { console.log('[push] failing repeatedly, restarting to get a fresh connection pool'); process.exit(1); }
+    });
 }
 
 // ---------- http ----------

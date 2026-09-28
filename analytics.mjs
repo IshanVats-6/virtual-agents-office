@@ -127,7 +127,7 @@ export function createAnalytics({ dir, days = 30, log = () => {} }) {
   }
   function runCodeburn() {
     return new Promise((resolve) => {
-      execFile(codeburnPath(), ['sessions', '--format', 'json', '--period', '30days'], { timeout: 120000, maxBuffer: 64 << 20, env: { ...process.env, PATH: `/opt/homebrew/bin:/usr/local/bin:${process.env.PATH}` } }, (err, stdout) => {
+      execFile(codeburnPath(), ['sessions', '--format', 'json', '--period', '30days'], { timeout: 300000, maxBuffer: 64 << 20, env: { ...process.env, PATH: `/opt/homebrew/bin:/usr/local/bin:${process.env.PATH}` } }, (err, stdout) => {
         if (err) { log('codeburn: ' + err.message); return resolve(false); }
         try {
           const list = JSON.parse(stdout), cb = {};
